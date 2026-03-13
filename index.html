@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>恋人陪伴 AI</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", sans-serif;
+      background: linear-gradient(135deg, #fff5f7, #fff1f2, #fff7ed);
+      color: #444;
+    }
+    .wrap {
+      max-width: 1200px;
+      margin: 30px auto;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      padding: 0 16px;
+    }
+    .card {
+      background: rgba(255,255,255,0.8);
+      border: 1px solid #fbcfe8;
+      border-radius: 28px;
+      box-shadow: 0 20px 60px rgba(244,114,182,0.12);
+      overflow: hidden;
+    }
+    .sidebar {
+      padding: 24px;
+    }
+    .title {
+      font-size: 34px;
+      color: #f43f5e;
+      font-weight: bold;
+      margin-bottom: 20px;
+    }
+    .block {
+      background: #fff;
+      border: 1px solid #fbcfe8;
+      border-radius: 24px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .block label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+    .block input, .block textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #f9a8d4;
+      border-radius: 18px;
+      padding: 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    .chat-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 24px;
+      border-bottom: 1px solid #fbcfe8;
+    }
+    .chat-head h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+    .status {
+      background: #ffe4e6;
+      color: #f43f5e;
+      border: 1px solid #f9a8d4;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+    }
+    .messages {
+      height: 520px;
+      overflow-y: auto;
+      padding: 24px;
+      background: linear-gradient(to bottom, rgba(255,255,255,0.5), rgba(255,241,242,0.6));
+    }
+    .msg-row {
+      display: flex;
+      margin-bottom: 16px;
+    }
+    .msg-row.user {
+      justify-content: flex-end;
+    }
+    .msg {
+      max-width: 80%;
+      padding: 14px 16px;
+      border-radius: 22px;
+      line-height: 1.8;
+      font-size: 15px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      white-space: pre-wrap;
+    }
+    .msg.assistant {
+      background: #ffe4e6;
+    }
+    .msg.user {
+      background: #fff;
+      border: 1px solid #fbcfe8;
+    }
+    .input-box {
+      border-top: 1px solid #fbcfe8;
+      padding: 18px;
+      background: rgba(255,255,255,0.7);
+    }
+    .input-row {
+      display: flex;
+      gap: 12px;
+      align-items: end;
+    }
+    #userInput {
+      flex: 1;
+      min-height: 72px;
+      resize: none;
+      border: 1px solid #f9a8d4;
+      border-radius: 22px;
+      padding: 14px;
+      font-size: 15px;
+      outline: none;
+      box-sizing: border-box;
+    }
+    button {
+      border: none;
+      background: #fb7185;
+      color: white;
+      padding: 14px 22px;
+      border-radius: 20px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #f43f5e;
+    }
+    .hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card sidebar">
+      <div class="title">恋人陪伴 AI</div>
+
+      <div class="block">
+        <label>接口地址</label>
+        <input id="apiBase" value="http://localhost:3001/api" />
+      </div>
+
+      <div class="block">
+        <label>模型名</label>
+        <input id="modelName" value="qwen/qwen3.5-9b" />
+      </div>
+
+      <div class="block">
+        <label>固定人设</label>
+        <textarea id="systemPrompt" rows="6">你要像恋人一样说话，风格亲密、温柔、俏皮、会安慰人，少说教，少像客服，多像爱人日常聊天。</textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chat-head">
+        <div>
+          <h1>晚安小助手</h1>
+          <div>发送时会自动带上固定恋人人设</div>
+        </div>
+        <div class="status" id="statusText">准备好了</div>
+      </div>
+
+      <div class="messages" id="messages">
+        <div class="msg-row">
+          <div class="msg assistant">今天忙完了吗？我在这儿呀，不着急，你可以慢慢和我说。</div>
+        </div>
+      </div>
+
+      <div class="input-box">
+        <div class="input-row">
+          <textarea id="userInput" placeholder="输入你想说的话..."></textarea>
+          <button id="sendBtn">发送</button>
+        </div>
+        <div class="hint">先启动 LM Studio 的 Local Server，再启动你的 Node 后端，然后就可以聊天。</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const messagesEl = document.getElementById("messages");
+    const userInput = document.getElementById("userInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const statusText = document.getElementById("statusText");
+
+    const historyMessages = [];
+
+    function addMessage(role, content) {
+      historyMessages.push({ role, content });
+
+      const row = document.createElement("div");
+      row.className = "msg-row" + (role === "user" ? " user" : "");
+
+      const bubble = document.createElement("div");
+      bubble.className = "msg " + role;
+      bubble.textContent = content;
+
+      row.appendChild(bubble);
+      messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const text = userInput.value.trim();
+      if (!text) return;
+
+      const apiBase = document.getElementById("apiBase").value.trim();
+      const modelName = document.getElementById("modelName").value.trim();
+      const systemPrompt = document.getElementById("systemPrompt").value.trim();
+
+      addMessage("user", text);
+      userInput.value = "";
+      statusText.textContent = "正在回复...";
+
+      try {
+        const res = await fetch(`${apiBase}/chat`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: modelName,
+            messages: historyMessages,
+            systemPrompt
+          })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data?.error?.message || "请求失败");
+        }
+
+        const reply = data?.choices?.[0]?.message?.content || "我刚刚有点走神了，你再和我说一次好不好？";
+        addMessage("assistant", reply);
+      } catch (err) {
+        addMessage("assistant", "接口连接失败：" + err.message);
+      } finally {
+        statusText.textContent = "准备好了";
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+
+    userInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+  </script>
+</body>
+</html>
